@@ -16,6 +16,8 @@ from src import data_utils, model, predict
 from src.data_utils import probs_to_multilabel_preds
 from src.paths import get_data_dir, get_models_dir, get_results_dir
 
+REFORMATTED_COL = 'reformatted smiles'
+
 LEVELS = {
     'pathway': {
         'csv': 'pathway_subset.csv',
@@ -39,8 +41,15 @@ LEVELS = {
 
 
 def prepare_subset(csv_path, label_col):
+    """Load deduplicated subset; featurize reformatted smiles ([#6]->C, [#7]->N, [#8]->O, [#16]->S)."""
     df = pd.read_csv(csv_path)
-    smiles = df['smiles'].tolist()
+    if REFORMATTED_COL not in df.columns:
+        raise ValueError(
+            f'Missing column {REFORMATTED_COL!r} in {csv_path}. '
+            'Rebuild with dedup_by_inchikey.py.'
+        )
+    original = df['smiles'].astype(str).tolist()
+    smiles = df[REFORMATTED_COL].astype(str).tolist()
     labels = df[label_col].astype(str).tolist()
     maccs = data_utils.smiles_to_maccs(smiles)
     rdkfp = data_utils.smiles_to_rdkfp(smiles)
@@ -49,9 +58,10 @@ def prepare_subset(csv_path, label_col):
     keep = [i for i, g in enumerate(graphs) if g is not None]
     graphs = [graphs[i] for i in keep]
     fp = fp[keep]
+    original = [original[i] for i in keep]
     smiles = [smiles[i] for i in keep]
     labels = [labels[i] for i in keep]
-    return smiles, graphs, fp, labels
+    return original, smiles, graphs, fp, labels
 
 
 def predict_level(graphs, fp, model_path, mlb_path, device):
@@ -90,7 +100,7 @@ def predict_level(graphs, fp, model_path, mlb_path, device):
 
 def run_level(level, dedup_dir, model_dir, device):
     cfg = LEVELS[level]
-    smiles, graphs, fp, labels = prepare_subset(
+    original, smiles, graphs, fp, labels = prepare_subset(
         os.path.join(dedup_dir, cfg['csv']), cfg['label_col'])
     pred_names = predict_level(
         graphs, fp,
@@ -99,7 +109,8 @@ def run_level(level, dedup_dir, model_dir, device):
         device,
     )
     pred_df = pd.DataFrame({
-        'smiles': smiles,
+        'smiles': original,
+        REFORMATTED_COL: smiles,
         'ground_truth': labels,
         'prediction_results': pred_names,
     })
