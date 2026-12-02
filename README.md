@@ -143,11 +143,13 @@ Training and inference use the same naming convention: `{level}_model.pth` with 
 ## Independent external test set (InChIKey deduplication)
 
 Raw external subsets are under `data/independent external test set/`.  
-For evaluation, molecules matching the training or validation set by **full InChIKey** were removed. Deduplicated files (pathway 1382 + superclass 1372 + class 5015 = **7769**) are in:
+For evaluation, molecules matching the training or validation set by **full InChIKey** were removed. Deduplicated files (pathway 1381 + superclass 1372 + class 5014 = **7767**) are in:
 
 ```text
 data/independent external test set/inchikey_deduplicated/
 ```
+
+Each deduplicated CSV has three columns: `smiles` (original), `reformatted smiles` (`[#6]`→`C`, `[#7]`→`N`, `[#8]`→`O`, `[#16]`→`S`), and the level label. InChIKey filtering and `scripts/eval_external.py` both use **reformatted smiles**.
 
 Rebuild them from the project root with:
 
@@ -157,7 +159,7 @@ python "data/independent external test set/inchikey_deduplicated/dedup_by_inchik
 
 ### External evaluation
 
-Run prediction on the InChIKey-deduplicated subsets:
+Run prediction on the InChIKey-deduplicated subsets (features/graphs from `reformatted smiles`):
 
 ```bash
 python scripts/eval_external.py
